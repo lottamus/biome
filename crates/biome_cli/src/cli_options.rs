@@ -96,6 +96,10 @@ pub struct CliOptions {
         display_fallback
     )]
     pub diagnostic_level: Severity,
+
+    /// Print file paths as absolute paths instead of relative paths in diagnostics.
+    #[bpaf(long("absolute-file-paths"), switch, fallback(false))]
+    pub absolute_file_paths: bool,
 }
 
 impl CliOptions {

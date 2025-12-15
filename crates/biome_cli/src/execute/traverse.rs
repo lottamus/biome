@@ -59,7 +59,8 @@ pub(crate) fn traverse(
     let printer = DiagnosticsPrinter::new(execution, working_directory.as_deref())
         .with_verbose(cli_options.verbose)
         .with_diagnostic_level(cli_options.diagnostic_level)
-        .with_max_diagnostics(max_diagnostics);
+        .with_max_diagnostics(max_diagnostics)
+        .with_absolute_file_paths(cli_options.absolute_file_paths);
 
     let (duration, evaluated_paths, diagnostics) = thread::scope(|s| {
         let handler = thread::Builder::new()
@@ -181,6 +182,8 @@ struct DiagnosticsPrinter<'ctx> {
 
     /// The current working directory, borrowed from [FileSystem]
     working_directory: Option<&'ctx Utf8Path>,
+    /// Whether to print absolute file paths instead of relative paths
+    absolute_file_paths: bool,
 }
 
 impl<'ctx> DiagnosticsPrinter<'ctx> {
@@ -198,6 +201,7 @@ impl<'ctx> DiagnosticsPrinter<'ctx> {
             printed_diagnostics: AtomicU32::new(0),
             total_skipped_suggested_fixes: AtomicU32::new(0),
             working_directory,
+            absolute_file_paths: false,
         }
     }
 
@@ -213,6 +217,11 @@ impl<'ctx> DiagnosticsPrinter<'ctx> {
 
     fn with_diagnostic_level(mut self, value: Severity) -> Self {
         self.diagnostic_level = value;
+        self
+    }
+
+    fn with_absolute_file_paths(mut self, value: bool) -> Self {
+        self.absolute_file_paths = value;
         self
     }
 
@@ -431,11 +440,15 @@ impl<'ctx> DiagnosticsPrinter<'ctx> {
 
     fn to_relative_file_path(&self, path: &str) -> String {
         let file_path = Utf8Path::new(&path);
-        self.working_directory
-            .as_ref()
-            .and_then(|wd| file_path.strip_prefix(wd.as_str()).ok())
-            .map(|path| path.to_string())
-            .unwrap_or(file_path.to_string())
+        if self.absolute_file_paths {
+            file_path.to_string()
+        } else {
+            self.working_directory
+                .as_ref()
+                .and_then(|wd| file_path.strip_prefix(wd.as_str()).ok())
+                .map(|path| path.to_string())
+                .unwrap_or(file_path.to_string())
+        }
     }
 }
 
